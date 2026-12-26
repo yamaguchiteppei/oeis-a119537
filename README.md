@@ -23,12 +23,12 @@ $M_n = \big(b(ni+j)\big)_{0 \le i,j < n}$.
 
 **Theorem 2.** For $n \ge s$,
 
-$$\operatorname{rank} M_n = \sum_{\mu} \max\{\, e(\zeta) : \zeta^n = \mu \,\},$$
+$$\mathrm{rank} M_n = \sum_{\mu} \max\lbrace  e(\zeta) : \zeta^n = \mu  \rbrace,$$
 
 where $e(\zeta)$ is the number of $i$ with $\zeta^{a_i} = 1$, and $\mu$ runs over the distinct $n$-th
 powers of the roots of unity $\zeta$ with $e(\zeta) > 0$.
 
-**Corollary.** $\det M_s \ne 0$ if and only if $\gcd(s,\, a_1 a_2 \cdots a_k) = 1$.
+**Corollary.** $\det M_s \ne 0$ if and only if $\gcd(s,  a_1 a_2 \cdots a_k) = 1$.
 
 For the parts 1, 2, 5 we have $s = 8$. Theorem 1 covers $n \ge 9$. Since $\gcd(8, 10) = 2$, the
 corollary gives $\det M_8 = 0$. As $\det M_7 = 343$, the bound in the conjecture is sharp.
@@ -44,24 +44,24 @@ corollary gives $\det M_8 = 0$. As $\det M_7 = 343$, the bound in the conjecture
 ## Proofs
 
 **Theorem 1.** Let $E$ be the shift $(Ef)(m) = f(m+1)$. From the generating function,
-$\prod_i (E^{a_i} - 1)\, b = 0$. Since $x^{a} - 1$ divides $x^{na} - 1$, also
-$\prod_i (E^{n a_i} - 1)\, b = 0$. Put $T = E^n$, which moves down one row of $M_n$. Expanding
+$\prod_i (E^{a_i} - 1)  b = 0$. Since $x^{a} - 1$ divides $x^{na} - 1$, also
+$\prod_i (E^{n a_i} - 1)  b = 0$. Put $T = E^n$, which moves down one row of $M_n$. Expanding
 $\prod_i (T^{a_i} - 1)$, a monic polynomial of degree $s$, gives an integer relation that expresses
 row $s$ through rows $0, \dots, s-1$. These rows all exist when $n > s$, so $\det M_n = 0$. ∎
 
 For the parts 1, 2, 5 the relation is
 $R_8 - R_7 - R_6 + R_5 - R_3 + R_2 + R_1 - R_0 = 0$: the rows satisfy the same recurrence as $b$.
 
-**Theorem 2.** By partial fractions $b(m) = \sum_\zeta p_\zeta(m)\,\zeta^m$ for $m \ge 0$, where
+**Theorem 2.** By partial fractions $b(m) = \sum_\zeta p_\zeta(m) \zeta^m$ for $m \ge 0$, where
 $\deg p_\zeta = e(\zeta) - 1$ exactly. Let $V$ be the $s$-dimensional space spanned by the sequences
 $m^i \zeta^m$ with $0 \le i < e(\zeta)$. It is the solution space of a recurrence of order $s$, so for
 $n \ge s$ a sequence in $V$ is determined by its first $n$ terms. Row $i$ of $M_n$ consists of the
-first $n$ terms of $T^i b$. Hence $\operatorname{rank} M_n = \dim \operatorname{span}\{T^i b : 0 \le i < n\}$.
+first $n$ terms of $T^i b$. Hence $\mathrm{rank} M_n = \dim \mathrm{span}\lbrace T^i b : 0 \le i < n \rbrace$.
 
-Applying $T - \zeta^n$ to $p(m)\zeta^m$ gives $\zeta^n\,(p(m+n) - p(m))\,\zeta^m$, which lowers the degree
+Applying $T - \zeta^n$ to $p(m)\zeta^m$ gives $\zeta^n (p(m+n) - p(m)) \zeta^m$, which lowers the degree
 of $p$ by exactly one. So the $\zeta$-component of $b$ is killed by $(T - \zeta^n)^j$ exactly when
 $j \ge e(\zeta)$, and the minimal polynomial of $b$ under $T$ is
-$\prod_\mu (x - \mu)^{\max\{e(\zeta)\,:\,\zeta^n = \mu\}}$. Its degree is at most $s \le n$, and it equals the
+$\prod_\mu (x - \mu)^{\max\lbrace e(\zeta) : \zeta^n = \mu \rbrace}$. Its degree is at most $s \le n$, and it equals the
 dimension above. ∎
 
 **Corollary.** Since $\sum_\zeta e(\zeta) = s$, the rank of $M_s$ is $s$ exactly when
