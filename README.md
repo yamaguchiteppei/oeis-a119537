@@ -1,53 +1,107 @@
-# OEIS A119537: a(n) = 0 for n > 7
+# When are matrices of consecutive denumerants singular?
 
-Conjecture: Robert G. Wilson v, Jun 07 2006.
-This note was prepared with AI assistance (Claude). Check it yourself before citing it.
+A proof of the conjecture in [OEIS A119537](https://oeis.org/A119537), a generalization to
+arbitrary parts, and a Lean 4 verification. [日本語版はこちら](README.ja.md)
 
-## Statement
+## The conjecture
 
-Let b(m) = A000115(m), m >= 0, be the number of partitions of m into parts 1, 2, 5.
-Let M_n be the n X n matrix whose row i, column j entry (i, j = 0..n-1) is b(n*i + j),
-and a(n) = det M_n. Then a(n) = 0 for all n >= 8. (a(7) = 343, so 7 is sharp.)
+Let $b(m)$ be the number of partitions of $m$ into parts 1, 2 and 5
+([A000115](https://oeis.org/A000115)), and write $b(0), \dots, b(n^2-1)$ row by row into an
+$n \times n$ matrix $M_n$. The determinants begin
 
-## Proof
+> 1, 0, −3, −3, 0, −54, 343, 0, 0, 0, …
 
-20*b(m) = (m+4)^2 + c(m), where c depends only on m mod 10. More precisely,
-1/((1-x)(1-x^2)(1-x^5)) has a pole of order 3 at x = 1 and simple poles at x = -1 and at
-the primitive 5th roots of unity, so b(m) = (quadratic in m) + A*(-1)^m + (period 5).
+In 2006 Robert G. Wilson v conjectured that $\det M_n = 0$ for all $n > 7$. **This is true.**
 
-Write R_i for row i and let T replace m by m + n, so T takes R_i to R_{i+1}.
+## The general result
 
-**n >= 9.** Apply (T-1)^2 (T+1) (T^5-1) to b.
+Let $a_1, \dots, a_k$ be positive integers (repeats allowed) with sum $s$. Let $b(m)$ be the number
+of partitions of $m$ into these parts, so $\sum_m b(m)x^m = \prod_i (1-x^{a_i})^{-1}$, and let
+$M_n = \big(b(ni+j)\big)_{0 \le i,j < n}$.
 
-- The quadratic part is killed by the three factors T-1, T-1, T^5-1 (each lowers the degree).
-- A*(-1)^m is killed by T-1 if n is even and by T+1 if n is odd.
-- The period-5 part is killed by T^5-1, a shift by 5n.
+**Theorem 1.** $\det M_n = 0$ for every $n > s$.
 
-Expanding, R_8 - R_7 - R_6 + R_5 - R_3 + R_2 + R_1 - R_0 = 0.
-Rows 0..8 exist because n >= 9, so det M_n = 0.
+**Theorem 2.** For $n \ge s$,
 
-**n = 8.** Here T is a shift by 8, so T-1 already kills A*(-1)^m and the factor T+1 is not
-needed. (T-1)^2 (T^5-1) gives R_7 - 2 R_6 + R_5 - R_2 + 2 R_1 - R_0 = 0, so det M_8 = 0. QED
+$$\operatorname{rank} M_n = \sum_{\mu} \max\{\, e(\zeta) : \zeta^n = \mu \,\},$$
 
-## Formal verification
+where $e(\zeta)$ is the number of $i$ with $\zeta^{a_i} = 1$, and $\mu$ runs over the distinct $n$-th
+powers of the roots of unity $\zeta$ with $e(\zeta) > 0$.
 
-`A119537.lean` (Lean 4.29.0, no Mathlib, no `sorry`) proves both row relations:
-`row_relation` for all n and j, and `row_relation_eight` for n = 8, j = 0..7.
+**Corollary.** $\det M_s \ne 0$ if and only if $\gcd(s,\, a_1 a_2 \cdots a_k) = 1$.
 
-    lean A119537.lean
+For the parts 1, 2, 5 we have $s = 8$. Theorem 1 covers $n \ge 9$. Since $\gcd(8, 10) = 2$, the
+corollary gives $\det M_8 = 0$. As $\det M_7 = 343$, the bound in the conjecture is sharp.
 
-Not formalized: the standard fact that a square matrix with linearly dependent rows has
-determinant 0, and the identification of the recursive function `D` with A000115
-(sum over the number of 5s used; r has floor(r/2)+1 partitions into parts 1 and 2).
+| parts | $s$ | $\gcd(s, \prod a_i)$ | $\det M_s$ | $\det M_n$ for $n > s$ |
+|---|---|---|---|---|
+| 1, 2 | 3 | 1 | −3 | 0 |
+| 1, 2, 3 | 6 | 6 | 0 | 0 |
+| 1, 2, 4 | 7 | 1 | 2401 | 0 |
+| 1, 2, 5 | 8 | 2 | 0 | 0 |
+| 1, 5, 10, 25 (US coins) | 41 | 1 | nonzero | 0 |
 
----
+## Proofs
 
-## 日本語での要点
+**Theorem 1.** Let $E$ be the shift $(Ef)(m) = f(m+1)$. From the generating function,
+$\prod_i (E^{a_i} - 1)\, b = 0$. Since $x^{a} - 1$ divides $x^{na} - 1$, also
+$\prod_i (E^{n a_i} - 1)\, b = 0$. Put $T = E^n$, which moves down one row of $M_n$. Expanding
+$\prod_i (T^{a_i} - 1)$, a monic polynomial of degree $s$, gives an integer relation that expresses
+row $s$ through rows $0, \dots, s-1$. These rows all exist when $n > s$, so $\det M_n = 0$. ∎
 
-1. b(m) は「m の2次式」「(-1)^m の定数倍」「周期5の数列」の和です。
-2. 行を1つ下げることは、m を n だけずらすことと同じです。
-3. ずらして引く操作を組み合わせると、上の3つの部分がすべて消えます。
-4. 消えた結果が「行どうしの足し引きで 0 になる式」なので、行列式は 0 です。
+For the parts 1, 2, 5 the relation is
+$R_8 - R_7 - R_6 + R_5 - R_3 + R_2 + R_1 - R_0 = 0$: the rows satisfy the same recurrence as $b$.
 
-自分で確かめるには、n = 9 の行列を作り、R8 - R7 - R6 + R5 - R3 + R2 + R1 - R0 が
-全列で 0 になることを計算してみてください。
+**Theorem 2.** By partial fractions $b(m) = \sum_\zeta p_\zeta(m)\,\zeta^m$ for $m \ge 0$, where
+$\deg p_\zeta = e(\zeta) - 1$ exactly. Let $V$ be the $s$-dimensional space spanned by the sequences
+$m^i \zeta^m$ with $0 \le i < e(\zeta)$. It is the solution space of a recurrence of order $s$, so for
+$n \ge s$ a sequence in $V$ is determined by its first $n$ terms. Row $i$ of $M_n$ consists of the
+first $n$ terms of $T^i b$. Hence $\operatorname{rank} M_n = \dim \operatorname{span}\{T^i b : 0 \le i < n\}$.
+
+Applying $T - \zeta^n$ to $p(m)\zeta^m$ gives $\zeta^n\,(p(m+n) - p(m))\,\zeta^m$, which lowers the degree
+of $p$ by exactly one. So the $\zeta$-component of $b$ is killed by $(T - \zeta^n)^j$ exactly when
+$j \ge e(\zeta)$, and the minimal polynomial of $b$ under $T$ is
+$\prod_\mu (x - \mu)^{\max\{e(\zeta)\,:\,\zeta^n = \mu\}}$. Its degree is at most $s \le n$, and it equals the
+dimension above. ∎
+
+**Corollary.** Since $\sum_\zeta e(\zeta) = s$, the rank of $M_s$ is $s$ exactly when
+$\zeta \mapsto \zeta^s$ is injective on the poles. If $\gcd(s, a_i) = 1$ for all $i$ and
+$\zeta^s = \xi^s$ with $\zeta^{a_i} = \xi^{a_j} = 1$, then the order of $\zeta/\xi$ divides both $s$ and
+$a_i a_j$, so $\zeta = \xi$. If $d = \gcd(s, a_i) > 1$, then a primitive $d$-th root of unity and $1$ have
+the same $s$-th power. ∎
+
+## Verification
+
+| | Lean 4 | `verify.py` |
+|---|---|---|
+| Conjecture A119537, all $n > 7$ | ✅ `Denumerant.A119537` | $n \le 30$ |
+| Theorem 1, all parts and all $n > s$ | ✅ `Denumerant.singular_of_sum_lt` | ✅ sampled |
+| Theorem 2 and the corollary | not formalized | ✅ sampled |
+
+`verify.py` uses exact arithmetic on all 129 multisets of at most four parts, each at most 7, with
+$s \le 12$ (645 pairs of parts and $n$).
+
+The Lean file uses only the core library, without Mathlib or `sorry`. It proves that *every* function
+of the rows that is linear in each row and vanishes when two rows agree is zero on $M_n$. That the
+determinant is such a function is standard and is not proved in the file.
+
+```sh
+lean A119537.lean     # Lean 4.29.0, about 20 seconds
+python3 verify.py     # Python 3.8+, no dependencies
+```
+
+## Status and AI use
+
+- The proofs, code and text were written with Claude (Anthropic). They have not been peer reviewed.
+- The tools are standard facts about linear recurrences. We found no earlier proof of the A119537
+  conjecture in the OEIS entry, two public collections of OEIS proofs, or a web search
+  (December 2026), but the search was not exhaustive. If you know a reference, please open an issue.
+
+Maintained by [@yamaguchiteppei](https://github.com/yamaguchiteppei), Ehime University.
+
+## References
+
+- OEIS Foundation, [A119537](https://oeis.org/A119537): Determinant of n X n matrices of first n^2
+  denumerants. Sequence by Jonathan Vos Post (2006), conjecture by Robert G. Wilson v (2006).
+- OEIS Foundation, [A000115](https://oeis.org/A000115): Denumerants, expansion of
+  1/((1-x)(1-x^2)(1-x^5)).

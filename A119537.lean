@@ -1,120 +1,258 @@
 /-!
-# OEIS A119537: the n X n matrix of the first n^2 denumerants (A000115) is singular for n > 7
+# Matrices of consecutive denumerants are singular (OEIS A119537)
 
-`D m` is the number of partitions of `m` into parts 1, 2, 5 (A000115, offset 0):
-there are `r/2 + 1` partitions of `r` into parts 1 and 2; sum over the number of 5's used.
-Row `i`, column `j` (from 0) of the n X n matrix is `D (n*i + j)`.
+`P as m` is the number of partitions of `m` into parts taken from the list `as`
+(a repeated entry counts as a different kind of part).
+The `n × n` matrix of the first `n²` values has entry `P as (n * i + j)` in row `i`, column `j`.
+
+* `singular_of_sum_lt`: for all positive parts and `n > as.sum`, every alternating multilinear
+  function of the rows, such as the determinant, vanishes on this matrix.
+* `A119537`: for the parts 1, 2, 5 the same holds for all `n > 7`.
+
+Lean core only: no Mathlib, no `sorry`.
 -/
 
-def D (m : Nat) : Nat :=
-  if h : m < 5 then m / 2 + 1 else D (m - 5) + (m / 2 + 1)
-termination_by m
+namespace Denumerant
 
-/-- First 64 terms: the 8 X 8 matrix displayed in the OEIS entry. -/
-example : (List.range 16).map D = [1,1,2,2,3,4,5,6,7,8,10,11,13,14,16,18] := by
-  simp [List.range, List.range.loop, D]
+/-! ## Denumerants -/
 
-theorem D_step (m : Nat) : D (m + 5) = D m + ((m + 5) / 2 + 1) := by
-  rw [D, dif_neg (by omega)]; simp
+/-- Partitions of `m` into parts from the list: sum over the number `z` of copies of `a`. -/
+def P : List Nat → Nat → Int
+  | [], m => if m = 0 then 1 else 0
+  | a :: t, m => ((List.range (m / a + 1)).map fun z => P t (m - a * z)).sum
 
-theorem D_ten (m : Nat) : D (m + 10) = D m + (m + 9) := by
-  have h1 := D_step m
-  have h2 := D_step (m + 5)
-  have e : m + 5 + 5 = m + 10 := by omega
-  rw [e] at h2
-  omega
+/-- A000115, the number of partitions into parts 1, 2, 5. -/
+example : (List.range 16).map (P [1, 2, 5]) = [1,1,2,2,3,4,5,6,7,8,10,11,13,14,16,18] := by
+  decide +kernel
 
-/-- Closed form along residues mod 10. -/
-theorem D_closed (q t : Nat) : D (10 * q + t) = D t + 5 * (q * q) + (t + 4) * q := by
-  induction q with
-  | zero => simp
-  | succ q ih =>
-    have e : 10 * (q + 1) + t = 10 * q + t + 10 := by omega
-    rw [e, D_ten, ih]
-    grind
+/-- Either no part `a` is used, or one can be removed. -/
+theorem P_step (a : Nat) (t : List Nat) (ha : 0 < a) (m : Nat) :
+    P (a :: t) (m + a) = P t (m + a) + P (a :: t) m := by
+  have h1 : (m + a) / a + 1 = (m / a + 1) + 1 := by rw [Nat.add_div_right _ ha]
+  have h2 : ∀ z, m + a - a * (z + 1) = m - a * z := by
+    intro z; rw [Nat.mul_add, Nat.mul_one]; omega
+  simp only [P]
+  rw [h1, List.range_succ_eq_map (n := m / a + 1)]
+  simp only [List.map_cons, List.map_map, List.sum_cons, Nat.mul_zero, Nat.sub_zero]
+  congr 2
+  apply List.map_congr_left
+  intro z _
+  simp only [Function.comp, Nat.succ_eq_add_one, h2]
 
-theorem D_small : D 0 = 1 ∧ D 1 = 1 ∧ D 2 = 2 ∧ D 3 = 2 ∧ D 4 = 3 ∧ D 5 = 4 ∧ D 6 = 5 ∧
-    D 7 = 6 ∧ D 8 = 7 ∧ D 9 = 8 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [D]
+/-! ## Difference operators -/
 
-/-- `20 * D m = (m+4)^2 + c m`, with `c` depending only on `m % 10`. -/
-def cf : Nat → Int
-  | 0 => 4 | 1 => -5 | 2 => 4 | 3 => -9 | 4 => -4
-  | 5 => -1 | 6 => 0 | 7 => -1 | 8 => -4 | _ => -9
+/-- `Δ a f m = f (m + a) - f m`. -/
+def Δ (a : Nat) (f : Nat → Int) : Nat → Int := fun m => f (m + a) - f m
 
-def c (m : Nat) : Int := cf (m % 10)
+/-- Apply `Δ (n * a)` for every `a` in the list. -/
+def Δs (n : Nat) : List Nat → (Nat → Int) → (Nat → Int)
+  | [], f => f
+  | a :: t, f => Δs n t (Δ (n * a) f)
 
-theorem D_quad_aux (q t : Nat) (ht : t < 10) :
-    20 * (D (10 * q + t) : Int) =
-      ((10 * q + t : Nat) + 4 : Int) * ((10 * q + t : Nat) + 4 : Int) + cf t := by
-  have hc := D_closed q t
-  obtain ⟨h0,h1,h2,h3,h4,h5,h6,h7,h8,h9⟩ := D_small
-  rw [hc]
-  match t, ht with
-  | 0, _ => rw [h0]; simp only [cf]; push_cast; grind
-  | 1, _ => rw [h1]; simp only [cf]; push_cast; grind
-  | 2, _ => rw [h2]; simp only [cf]; push_cast; grind
-  | 3, _ => rw [h3]; simp only [cf]; push_cast; grind
-  | 4, _ => rw [h4]; simp only [cf]; push_cast; grind
-  | 5, _ => rw [h5]; simp only [cf]; push_cast; grind
-  | 6, _ => rw [h6]; simp only [cf]; push_cast; grind
-  | 7, _ => rw [h7]; simp only [cf]; push_cast; grind
-  | 8, _ => rw [h8]; simp only [cf]; push_cast; grind
-  | 9, _ => rw [h9]; simp only [cf]; push_cast; grind
+theorem Δs_zero (n : Nat) (as : List Nat) : ∀ f : Nat → Int, (∀ m, f m = 0) →
+    ∀ m, Δs n as f m = 0 := by
+  induction as with
+  | nil => intro f h m; exact h m
+  | cons a t ih => intro f h m; exact ih _ (fun k => by simp [Δ, h]) m
 
-theorem D_quad (m : Nat) : 20 * (D m : Int) = ((m : Int) + 4) * ((m : Int) + 4) + c m := by
-  have h := D_quad_aux (m / 10) (m % 10) (Nat.mod_lt _ (by decide))
-  have hm : 10 * (m / 10) + m % 10 = m := by omega
-  rw [hm] at h
-  exact h
+theorem Δs_add (n : Nat) (as : List Nat) : ∀ (f g : Nat → Int) (m : Nat),
+    Δs n as (fun k => f k + g k) m = Δs n as f m + Δs n as g m := by
+  induction as with
+  | nil => intros; rfl
+  | cons a t ih =>
+    intro f g m
+    have : Δ (n * a) (fun k => f k + g k) = fun k => Δ (n * a) f k + Δ (n * a) g k := by
+      funext k; simp only [Δ]; omega
+    simp only [Δs]; rw [this]; exact ih _ _ m
 
-theorem c_mod (m : Nat) : c m = c (m % 10) := by
-  unfold c; rw [Nat.mod_mod]
+theorem Δs_shift (n : Nat) (as : List Nat) : ∀ (f : Nat → Int) (c m : Nat),
+    Δs n as (fun k => f (k + c)) m = Δs n as f (m + c) := by
+  induction as with
+  | nil => intros; rfl
+  | cons a t ih =>
+    intro f c m
+    have : Δ (n * a) (fun k => f (k + c)) = fun k => Δ (n * a) f (k + c) := by
+      funext k; simp only [Δ]; rw [Nat.add_right_comm]
+    simp only [Δs]; rw [this]; exact ih _ c m
 
-theorem c_rel_fin : ∀ n : Fin 10, ∀ j : Fin 10,
-    c (8*n.val+j.val) - c (7*n.val+j.val) - c (6*n.val+j.val) + c (5*n.val+j.val)
-    - c (3*n.val+j.val) + c (2*n.val+j.val) + c (n.val+j.val) - c j.val = 0 := by
-  decide
+/-- The key step (`x^a - 1` divides `x^(n a) - 1`): if the differences with steps `a` kill `f`,
+so do the differences with steps `n * a`. -/
+theorem Δs_scale (n : Nat) (as : List Nat) : ∀ f : Nat → Int,
+    (∀ m, Δs 1 as f m = 0) → ∀ m, Δs n as f m = 0 := by
+  induction as with
+  | nil => intro f h m; exact h m
+  | cons a t ih =>
+    intro f h m
+    have h0 : ∀ m, Δs n t (Δ a f) m = 0 := by
+      apply ih; intro k; have := h k; simpa [Δs] using this
+    have tele : ∀ r m, Δs n t (Δ (r * a) f) m = 0 := by
+      intro r
+      induction r with
+      | zero => intro m; exact Δs_zero n t _ (fun k => by simp [Δ]) m
+      | succ r ihr =>
+        intro m
+        have e : Δ ((r + 1) * a) f = fun k => Δ (r * a) f k + Δ a f (k + r * a) := by
+          funext k; simp only [Δ]
+          have : k + (r + 1) * a = k + r * a + a := by rw [Nat.add_mul, Nat.one_mul]; omega
+          rw [this]; omega
+        rw [e, Δs_add, ihr, Δs_shift, h0]; rfl
+    exact tele n m
 
-theorem c_rel (n j : Nat) :
-    c (8*n+j) - c (7*n+j) - c (6*n+j) + c (5*n+j)
-    - c (3*n+j) + c (2*n+j) + c (n+j) - c j = 0 := by
-  have h := c_rel_fin ⟨n % 10, Nat.mod_lt _ (by decide)⟩ ⟨j % 10, Nat.mod_lt _ (by decide)⟩
-  simp only at h
-  have e (k : Nat) : c (k*(n%10) + j%10) = c (k*n+j) := by
-    rw [c_mod, c_mod (k*n+j)]
-    congr 1
-    simp [Nat.add_mod, Nat.mul_mod]
-  have e1 : c (n%10 + j%10) = c (n+j) := by simpa using e 1
-  rw [e, e, e, e, e, e, e1, ← c_mod j] at h
-  exact h
+/-- `Π (E^a - 1)` kills the denumerant sequence. -/
+theorem Δs_P : ∀ (as : List Nat), (∀ a ∈ as, 0 < a) → ∀ c m, 0 < m + c + as.sum →
+    Δs 1 as (fun k => P as (k + c)) m = 0 := by
+  intro as
+  induction as with
+  | nil => intro _ c m h; simp at h; simp [Δs, P]; omega
+  | cons a t ih =>
+    intro hpos c m h
+    have ha : 0 < a := hpos a (by simp)
+    have e : Δ (1 * a) (fun k => P (a :: t) (k + c)) = fun k => P t (k + (a + c)) := by
+      funext k
+      simp only [Δ, Nat.one_mul]
+      have h1 : k + a + c = k + c + a := by omega
+      have h2 : k + (a + c) = k + c + a := by omega
+      rw [h1, h2, P_step a t ha]; omega
+    simp only [Δs]; rw [e]
+    apply ih (fun b hb => hpos b (by simp [hb]))
+    simp at h; omega
 
-/-- Every n (used for n >= 9): R8 - R7 - R6 + R5 - R3 + R2 + R1 - R0 = 0. -/
-theorem row_relation (n j : Nat) :
-    (D (n*8+j) : Int) - D (n*7+j) - D (n*6+j) + D (n*5+j)
-    - D (n*3+j) + D (n*2+j) + D (n*1+j) - D (n*0+j) = 0 := by
-  have hc := c_rel n j
-  have q (k : Nat) := D_quad (n*k+j)
-  have q8 := q 8; have q7 := q 7; have q6 := q 6; have q5 := q 5
-  have q3 := q 3; have q2 := q 2; have q1 := q 1; have q0 := q 0
-  simp only [Nat.mul_comm n, Nat.one_mul, Nat.zero_mul, Nat.zero_add] at *
-  push_cast at *
-  grind
+theorem Δs_rows (as : List Nat) (hpos : ∀ a ∈ as, 0 < a) (hs : 0 < as.sum) (n j : Nat) :
+    Δs n as (P as) j = 0 :=
+  Δs_scale n as _ (fun m => by simpa using Δs_P as hpos 0 m (by omega)) j
 
-/-- n = 8: R7 - 2 R6 + R5 - R2 + 2 R1 - R0 = 0. -/
-theorem c_rel8 : ∀ j : Fin 8,
-    c (56+j.val) - 2*c (48+j.val) + c (40+j.val) - c (16+j.val) + 2*c (8+j.val) - c j.val = 0 := by
-  decide
+/-! ## Spans of rows -/
 
-theorem row_relation_eight (j : Fin 8) :
-    (D (8*7+j.val) : Int) - 2 * D (8*6+j.val) + D (8*5+j.val)
-    - D (8*2+j.val) + 2 * D (8*1+j.val) - D (8*0+j.val) = 0 := by
-  have h := c_rel8 j
-  have q7 := D_quad (56+j.val); have q6 := D_quad (48+j.val); have q5 := D_quad (40+j.val)
-  have q2 := D_quad (16+j.val); have q1 := D_quad (8+j.val); have q0 := D_quad j.val
-  simp only [Nat.reduceMul, Nat.zero_add]
-  push_cast at *
-  grind
+/-- Integer combinations of `R 0, ..., R (S - 1)`. -/
+inductive Sp (R : Nat → Nat → Int) (S : Nat) : (Nat → Int) → Prop
+  | zero : Sp R S (fun _ => 0)
+  | add (c : Int) (k : Nat) (hk : k < S) (g : Nat → Int) (hg : Sp R S g) :
+      Sp R S (fun j => c * R k j + g j)
 
-#print axioms row_relation
-#print axioms row_relation_eight
+theorem Sp.plus {R S f g} (hf : Sp R S f) (hg : Sp R S g) : Sp R S (fun j => f j + g j) := by
+  induction hf with
+  | zero => simpa using hg
+  | add c k hk f' _ ih =>
+    have := Sp.add c k hk _ ih
+    have e : (fun j => c * R k j + f' j + g j) = fun j => c * R k j + (f' j + g j) := by
+      funext j; omega
+    rw [e]; exact this
+
+theorem Sp.row {R S} (c : Int) (k : Nat) (hk : k < S) : Sp R S (fun j => c * R k j) := by
+  simpa using Sp.add c k hk _ Sp.zero
+
+/-- `Δs n as f` is row number `as.sum` of `f` plus a combination of earlier rows. -/
+theorem Δs_span (n : Nat) (as : List Nat) (hpos : ∀ a ∈ as, 0 < a) : ∀ f : Nat → Int,
+    ∃ g, Sp (fun i j => f (n * i + j)) as.sum g ∧
+      ∀ j, Δs n as f j = f (n * as.sum + j) + g j := by
+  induction as with
+  | nil => intro f; exact ⟨_, Sp.zero, fun j => by simp [Δs]⟩
+  | cons a t ih =>
+    intro f
+    have ha : 0 < a := hpos a (by simp)
+    obtain ⟨g, hg, h⟩ := ih (fun b hb => hpos b (by simp [hb])) (Δ (n * a) f)
+    have hrow : ∀ i j, Δ (n * a) f (n * i + j) = f (n * (i + a) + j) - f (n * i + j) := by
+      intro i j; simp only [Δ]; congr 2; rw [Nat.mul_add]; omega
+    have hg' : Sp (fun i j => f (n * i + j)) (a + t.sum) g := by
+      clear h
+      induction hg with
+      | zero => exact Sp.zero
+      | add c k hk g' _ ih' =>
+        have s1 := Sp.row (R := fun i j => f (n * i + j)) (S := a + t.sum) c (k + a) (by omega)
+        have s2 := Sp.row (R := fun i j => f (n * i + j)) (S := a + t.sum) (-c) k (by omega)
+        have := (s1.plus s2).plus ih'
+        have e : (fun j => c * Δ (n * a) f (n * k + j) + g' j) =
+            fun j => c * f (n * (k + a) + j) + -c * f (n * k + j) + g' j := by
+          funext j; rw [hrow, Int.mul_sub, Int.neg_mul]; omega
+        simp only at this ⊢
+        rw [e]; exact this
+    refine ⟨fun j => -1 * f (n * t.sum + j) + g j, ?_, ?_⟩
+    · rw [List.sum_cons]
+      exact Sp.add (-1) t.sum (by omega) g hg'
+    · intro j
+      simp only [Δs]
+      rw [h, hrow, List.sum_cons, Nat.add_comm a t.sum]; omega
+
+/-! ## Alternating multilinear functions of the rows -/
+
+/-- Replace row `i` of `M` by `v`. -/
+def setRow {n : Nat} (M : Fin n → Fin n → Int) (i : Fin n) (v : Fin n → Int) :
+    Fin n → Fin n → Int := fun k => if k = i then v else M k
+
+/-- Linear in each row, and zero when two rows agree. The determinant has this property. -/
+structure Alternating (n : Nat) (d : (Fin n → Fin n → Int) → Int) : Prop where
+  linear : ∀ M i (c : Int) u v,
+    d (setRow M i (fun j => c * u j + v j)) = c * d (setRow M i u) + d (setRow M i v)
+  alternating : ∀ M i k, i ≠ k → M i = M k → d M = 0
+
+/-- The `n × n` matrix whose entries, read row by row, are `f 0, f 1, f 2, ...`. -/
+def mat (n : Nat) (f : Nat → Int) : Fin n → Fin n → Int := fun i j => f (n * i.val + j.val)
+
+theorem setRow_span {n d} (hd : Alternating n d) (f : Nat → Int) (r : Fin n) {g}
+    (hg : Sp (fun i j => f (n * i + j)) r.val g) :
+    d (setRow (mat n f) r (fun j => g j.val)) = 0 := by
+  induction hg with
+  | zero =>
+    have := hd.linear (mat n f) r 1 (fun _ => 0) (fun _ => 0)
+    simp only [Int.one_mul, Int.add_zero] at this
+    show d (setRow (mat n f) r (fun _ => 0)) = 0
+    omega
+  | add c k hk g' _ ih =>
+    have hkn : k < n := Nat.lt_trans hk r.isLt
+    have hne : (⟨k, hkn⟩ : Fin n) ≠ r := by
+      intro h; have := congrArg Fin.val h; simp at this; omega
+    have h0 : d (setRow (mat n f) r (fun j => f (n * k + j.val))) = 0 := by
+      apply hd.alternating _ r ⟨k, hkn⟩ (Ne.symm hne)
+      simp only [setRow, if_true, if_neg hne]; rfl
+    rw [hd.linear (mat n f) r c (fun j => f (n * k + j.val)) (fun j => g' j.val), h0, ih]
+    simp
+
+/-- If row `r` is minus a combination of earlier rows, the matrix is singular. -/
+theorem singular_of_relation {n d} (hd : Alternating n d) (f : Nat → Int) (r : Fin n) {g}
+    (hg : Sp (fun i j => f (n * i + j)) r.val g)
+    (h : ∀ j : Fin n, f (n * r.val + j.val) + g j.val = 0) : d (mat n f) = 0 := by
+  have hz := hd.linear (mat n f) r 1 (fun _ => 0) (fun _ => 0)
+  have hl := hd.linear (mat n f) r (-1) (fun j => g j.val) (fun _ => 0)
+  rw [setRow_span hd f r hg] at hl
+  have e : setRow (mat n f) r (fun j => -1 * g j.val + 0) = mat n f := by
+    funext i j
+    simp only [setRow]
+    split
+    · next hi => subst hi; have := h j; simp only [mat]; omega
+    · rfl
+  rw [e] at hl
+  simp only [Int.one_mul, Int.add_zero] at hz
+  rw [hl]; omega
+
+/-- **General theorem.** For positive parts with sum `s`, the matrix is singular for all `n > s`. -/
+theorem singular_of_sum_lt (as : List Nat) (hpos : ∀ a ∈ as, 0 < a) (hs : 0 < as.sum)
+    {n : Nat} (hn : as.sum < n) {d} (hd : Alternating n d) : d (mat n (P as)) = 0 := by
+  obtain ⟨g, hg, h⟩ := Δs_span n as hpos (P as)
+  exact singular_of_relation hd (P as) ⟨as.sum, hn⟩ hg
+    (fun j => by have := h j.val; rw [Δs_rows as hpos hs] at this; exact this.symm)
+
+/-! ## The case n = 8 and the conjecture -/
+
+theorem relation_eight : ∀ j : Fin 8,
+    P [1,2,5] (8*7+j.val) + (-2 * P [1,2,5] (8*6+j.val) + (1 * P [1,2,5] (8*5+j.val)
+      + (-1 * P [1,2,5] (8*2+j.val) + (2 * P [1,2,5] (8*1+j.val)
+      + (-1 * P [1,2,5] (8*0+j.val) + 0))))) = 0 := by
+  decide +kernel
+
+/-- **Conjecture of Robert G. Wilson v (2006).** `a(n) = 0` for all `n > 7`. -/
+theorem A119537 {n : Nat} (hn : 7 < n) {d} (hd : Alternating n d) :
+    d (mat n (P [1, 2, 5])) = 0 := by
+  by_cases h8 : n = 8
+  · subst h8
+    refine singular_of_relation hd _ ⟨7, by omega⟩
+      (g := fun j => -2 * P [1,2,5] (8*6+j) + (1 * P [1,2,5] (8*5+j)
+        + (-1 * P [1,2,5] (8*2+j) + (2 * P [1,2,5] (8*1+j)
+        + (-1 * P [1,2,5] (8*0+j) + 0))))) ?_ relation_eight
+    exact Sp.add _ 6 (by simp) _ (Sp.add _ 5 (by simp) _ (Sp.add _ 2 (by simp) _
+      (Sp.add _ 1 (by simp) _ (Sp.add _ 0 (by simp) _ Sp.zero))))
+  · exact singular_of_sum_lt [1, 2, 5] (by decide) (by decide) (by simp; omega) hd
+
+end Denumerant
+
+#print axioms Denumerant.singular_of_sum_lt
+#print axioms Denumerant.A119537

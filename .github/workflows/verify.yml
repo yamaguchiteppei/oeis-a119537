@@ -1,0 +1,17 @@
+name: verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exact numerical checks
+        run: python3 verify.py
+      - name: Lean proof
+        run: |
+          curl -sSfL -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.29.0/lean-4.29.0-linux.tar.zst
+          tar --zstd -xf lean.tar.zst -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/lean-4.29.0-linux/bin/lean" A119537.lean | tee out.txt
+          ! grep -q sorryAx out.txt
